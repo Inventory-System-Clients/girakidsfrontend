@@ -6,6 +6,7 @@ import { Navbar } from "../../components/Header";
 import { Footer } from "../../components/Header";
 import { PageHeader, Modal } from "../../components/comercial/UIComponents";
 import EmitirNotaDialog from "../../components/pedido/EmitirNotaDialog";
+import { NotasAvulsasCard } from "../../components/nfe/NotaAvulsa";
 
 // Emissão automática: acha o pedido pelo número e abre a NF-e dele.
 function EmitirNFePorNumero({ onEmitida }) {
@@ -390,6 +391,8 @@ export function PedidosNotasFiscais() {
         )}
 
         {abaAtiva === "cadastro" && <EmitirNFePorNumero />}
+
+        {abaAtiva === "cadastro" && <NotasAvulsasCard />}
 
         {abaAtiva === "cadastro" && (
           <button
