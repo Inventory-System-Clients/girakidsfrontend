@@ -1,3 +1,4 @@
+import { NeveSuave } from "./components/Natal";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -68,6 +69,7 @@ function Moldura() {
   return (
     <>
       <Header />
+      <NeveSuave />
       <AlertasClientes />
       <AlertasSeparados />
       <WhatsappFlutuante />

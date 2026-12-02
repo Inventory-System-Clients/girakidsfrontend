@@ -18,6 +18,7 @@ import { Button, Popover, cx } from "./ui";
 import { moeda } from "../utils/format";
 import { useAlertasRecebimentos } from "./recebimentos/comum";
 import LogoAnimado from "./LogoAnimado";
+import { BotaoNatal, LuzesNatal } from "./Natal";
 
 function grupos(pode, usuario, alertasRecebimentos) {
   const lista = [
@@ -153,6 +154,7 @@ export function Header() {
           <LogoAnimado className="h-12 sm:h-14" />
         </Link>
         <div className="flex items-center gap-2">
+          <BotaoNatal />
           {usuario ? (
             <Popover
               alinhamento="end"
@@ -226,6 +228,7 @@ export function Header() {
         </div>
       </div>
       <CarrinhoDrawer aberto={carrinhoAberto} onFechar={() => setCarrinhoAberto(false)} />
+      <LuzesNatal />
     </header>
   );
 }

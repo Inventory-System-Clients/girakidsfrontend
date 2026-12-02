@@ -146,3 +146,15 @@
   color: var(--color-foreground);
 }
 .bf-painel .input::placeholder { color: #9ca3af; }
+
+/* Natal: lâmpadas do cordão sob o cabeçalho piscando devagar. */
+.natal-lampada {
+  animation: natal-piscar 3.2s ease-in-out infinite;
+}
+@keyframes natal-piscar {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .natal-lampada { animation: none; }
+}
