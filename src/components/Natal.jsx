@@ -33,15 +33,15 @@ export function NeveSuave() {
     };
     ajustar();
     // Menos flocos em tela pequena.
-    const quantidade = largura < 640 ? 18 : 34;
+    const quantidade = largura < 640 ? 24 : 46;
     const novo = (topo) => ({
       x: Math.random() * largura,
       y: topo ? -10 - Math.random() * altura * 0.3 : Math.random() * altura,
-      r: 1.2 + Math.random() * 2.2,
+      r: 1.6 + Math.random() * 2.4,
       vy: 0.25 + Math.random() * 0.45,
       fase: Math.random() * Math.PI * 2,
       balanco: 0.3 + Math.random() * 0.6,
-      alfa: 0.35 + Math.random() * 0.4,
+      alfa: 0.5 + Math.random() * 0.35,
     });
     const flocos = Array.from({ length: quantidade }, () => novo(false));
     let anterior = performance.now();
@@ -56,7 +56,7 @@ export function NeveSuave() {
         if (f.y > altura + 10) Object.assign(f, novo(true));
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(147, 197, 253, ${f.alfa})`; // azul-gelo
+        ctx.fillStyle = `rgba(125, 180, 245, ${f.alfa})`; // azul-gelo
         ctx.fill();
       }
       quadro = requestAnimationFrame(desenhar);
