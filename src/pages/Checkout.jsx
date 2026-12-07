@@ -499,6 +499,8 @@ export default function Checkout({ modo = "pedido" }) {
       if (pedidoPeloGiraldo) avisarResultadoGiraldo({ ok: false, motivo: [titulo, descricao].filter(Boolean).join(" — ") });
     };
     if (!itens.length) return recusar("O carrinho está vazio");
+    // Entrega escolhida ficou indisponível (ex.: carrinho passou de 30 kg nos Correios).
+    if (opcaoEnvio && !opcaoEnvio.disponivel) return recusar(`${opcaoEnvio.nome} indisponível`, opcaoEnvio.motivo || "Escolha outra opção de entrega.");
     if (!orcamento && !metodoEnvio) return recusar("Selecione uma opção de entrega");
     if (!orcamento && !forma) return recusar("Selecione a forma de pagamento");
     if (!cliente.nome) return recusar("Campos obrigatórios", tiraPedido ? "Escolha o cliente ou preencha os dados dele." : "Preencha os seus dados.");

@@ -300,6 +300,10 @@ export function Correios() {
     parseNumero(comprimento) > 0;
 
   const cotar = async () => {
+    if (pedido?.acimaLimiteCorreios) {
+      setError("Pedido acima de 30 kg: não pode ir pelos Correios. Use transportadora ou retirada.");
+      return;
+    }
     if (!dimensoesPreenchidas) {
       setError("Preencha peso, altura, largura e comprimento para cotar.");
       return;
@@ -307,7 +311,7 @@ export function Correios() {
     try {
       setCotando(true);
       setError("");
-      const response = await api.post("/correios/cotacao", carga());
+      const response = await api.post("/correios/cotacao", { ...carga(), pedidoId: pedido?.id });
       const lista = response.data.servicos || [];
       setServicos(lista);
       // Pré-seleciona o serviço que o cliente escolheu no checkout.
@@ -545,6 +549,13 @@ export function Correios() {
                 Fechar
               </button>
             </div>
+
+            {pedido.acimaLimiteCorreios && (
+              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                <p className="font-bold">⛔ Pedido acima de 30 kg ({formatarPeso(pedido.pesoGramas)})</p>
+                <p className="mt-1">Pedidos com mais de 30 kg não podem ser cotados nem postados pelos Correios. Troque o envio para transportadora ou retirada.</p>
+              </div>
+            )}
 
             {pedido.postagem && !resultado && (
               <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
