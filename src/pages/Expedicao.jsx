@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { AlertTriangle, PackageOpen, Search } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { AlertTriangle, PackageOpen, Search, Truck } from "lucide-react";
 import api, { mensagemErro } from "../services/api";
-import { Button, Card, FiltroMulti, PageHeader, Paginacao, Skeleton, Table, Tabs, Td, Th, useConfirm, useToast } from "../components/ui";
+import { Button, Card, Checkbox, FiltroMulti, PageHeader, Paginacao, Skeleton, Table, Tabs, Td, Th, useConfirm, useToast } from "../components/ui";
 import AcoesPedido from "../components/pedido/AcoesPedido";
 import { CelulaData, CelulaEnvio, CelulaExpedicao, CelulaNumero, SeloRetirado } from "../components/pedido/StatusCelulas";
 import { data } from "../utils/format";
@@ -67,13 +67,40 @@ function AlertaParados({ parados, dias, onAbrir }) {
 // Cliente já retirou na loja: não separa de novo, só dá baixa.
 const soDarBaixa = (p) => Boolean(p.retiradoEm) && p.statusExpedicao !== "EXPEDIDO";
 
+// Pronto para expedir (montado ou já retirado), ainda não expedido: entra na
+// seleção para expedir vários de uma vez.
+const podeExpedir = (p) => p.statusExpedicao !== "EXPEDIDO" && Boolean(p.montagemConcluidaEm || p.retiradoEm);
+
+const CHAVE_ABA = "girakids_expedicao_aba";
+const abaValida = (v) => (ABAS.some((a) => a.value === v) ? v : null);
+const abaGuardada = () => {
+  try {
+    return abaValida(sessionStorage.getItem(CHAVE_ABA));
+  } catch {
+    return null;
+  }
+};
+
 const textoBotao = (p) => (p.statusExpedicao === "EXPEDIDO" ? "Ver montagem" : soDarBaixa(p) ? "Dar baixa (já retirado)" : p.montagemConcluidaEm ? "Expedir" : p.checklist.conferidos ? "Continuar montagem" : "Montar pedido");
 
 export default function Expedicao() {
   const toast = useToast();
   const confirmar = useConfirm();
   const navigate = useNavigate();
-  const [aba, setAba] = useState("INICIAR");
+  // A aba fica no endereço (?aba=PRONTOS): ao voltar da montagem ou depois de
+  // expedir, a tela continua na mesma lista.
+  const [params, setParams] = useSearchParams();
+  const aba = abaValida(params.get("aba")) || abaGuardada() || "INICIAR";
+  const setAba = (v) => {
+    try {
+      sessionStorage.setItem(CHAVE_ABA, v);
+    } catch {
+      // sem armazenamento: fica só no endereço
+    }
+    setParams({ aba: v }, { replace: true });
+  };
+  const [selecionados, setSelecionados] = useState([]);
+  const [expedindo, setExpedindo] = useState(false);
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [expedicao, setExpedicao] = useState([]);
@@ -84,7 +111,11 @@ export default function Expedicao() {
   const carregar = useCallback(() => {
     api
       .get("/expedicao", { params: { aba, busca: buscaAplicada || undefined, expedicao: aba === "TODOS" && expedicao.length ? expedicao.join(",") : undefined, pagina, limite } })
-      .then(({ data: d }) => setDados(d))
+      .then(({ data: d }) => {
+        setDados(d);
+        // Seleção só com pedidos que continuam na lista e prontos.
+        setSelecionados((sel) => sel.filter((id) => d.itens.some((p) => p.id === id && podeExpedir(p))));
+      })
       .catch((e) => {
         toast({ titulo: "Erro ao carregar", descricao: mensagemErro(e), tipo: "erro" });
         setDados({ itens: [], total: 0, pagina: 1, paginas: 1 });
@@ -116,7 +147,39 @@ export default function Expedicao() {
     }
   };
 
-  const abrir = (p) => (soDarBaixa(p) ? darBaixa(p) : navigate(`/expedicao/${p.id}`));
+  const abrir = (p) => (soDarBaixa(p) ? darBaixa(p) : navigate(`/expedicao/${p.id}?aba=${aba}`));
+
+  const prontos = (dados?.itens || []).filter(podeExpedir);
+  const marcar = (id) => setSelecionados((sel) => (sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]));
+  const todosMarcados = prontos.length > 0 && prontos.every((p) => selecionados.includes(p.id));
+  const marcarTodos = () => setSelecionados(todosMarcados ? [] : prontos.map((p) => p.id));
+
+  // Expede os pedidos marcados (um por vez, com as mesmas regras de expedir um).
+  const expedirSelecionados = async () => {
+    const lista = (dados?.itens || []).filter((p) => selecionados.includes(p.id));
+    if (!lista.length) return;
+    const ok = await confirmar({
+      titulo: `Expedir ${lista.length} ${lista.length === 1 ? "pedido" : "pedidos"}?`,
+      mensagem: `Pedidos: ${lista.map((p) => p.numeroFormatado).join(", ")}. Eles serão marcados como expedidos (com as fotos já anexadas na montagem) e o cliente recebe o aviso de envio.`,
+      confirmar: "Expedir",
+    });
+    if (!ok) return;
+    setExpedindo(true);
+    const falhas = [];
+    for (const p of lista) {
+      try {
+        await api.post(`/expedicao/${p.id}/expedir`, {});
+      } catch (error) {
+        falhas.push(`${p.numeroFormatado}: ${mensagemErro(error)}`);
+      }
+    }
+    setExpedindo(false);
+    const certos = lista.length - falhas.length;
+    if (certos) toast({ titulo: `${certos} ${certos === 1 ? "pedido expedido" : "pedidos expedidos"}` });
+    if (falhas.length) toast({ titulo: `${falhas.length} não ${falhas.length === 1 ? "foi expedido" : "foram expedidos"}`, descricao: falhas.join(" · "), tipo: "erro" });
+    setSelecionados([]);
+    carregar();
+  };
 
   return (
     <div className="container-app py-6">
@@ -132,6 +195,7 @@ export default function Expedicao() {
           onChange={(v) => {
             setAba(v);
             setPagina(1);
+            setSelecionados([]);
           }}
         />
         <div className="relative w-full sm:w-64">
@@ -142,6 +206,14 @@ export default function Expedicao() {
           <FiltroMulti titulo="Time Expedição" opcoes={{ NAO_INICIADO: "Não iniciado", MONTAGEM: "Em montagem", EXPEDIDO: "Expedido" }} valores={expedicao} onChange={setExpedicao} />
         )}
       </div>
+      {prontos.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+          <Checkbox checked={todosMarcados} onChange={marcarTodos} label={`Selecionar todos prontos (${prontos.length})`} />
+          <Button variant="success" size="sm" disabled={!selecionados.length} loading={expedindo} onClick={expedirSelecionados}>
+            <Truck className="h-4 w-4" /> Expedir selecionados{selecionados.length ? ` (${selecionados.length})` : ""}
+          </Button>
+        </div>
+      )}
       <AlertaParados parados={dados?.parados} dias={dados?.diasParado ?? DIAS_PARADO} onAbrir={abrir} />
 
       {/* Celular: cartões grandes, fáceis de tocar no estoque. */}
@@ -154,7 +226,12 @@ export default function Expedicao() {
             onClick={() => abrir(p)}
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
+              {podeExpedir(p) && (
+                <span className="pt-0.5" onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" className="h-5 w-5 cursor-pointer accent-emerald-600" aria-label={`Selecionar pedido ${p.numeroFormatado}`} checked={selecionados.includes(p.id)} onChange={() => marcar(p.id)} />
+                </span>
+              )}
+              <div className="flex-1">
                 <p className="font-semibold">
                   Pedido {p.numeroFormatado} · {p.clienteNome}
                 </p>
@@ -191,6 +268,7 @@ export default function Expedicao() {
         <Table>
           <thead>
             <tr>
+              <Th className="w-8" />
               <Th>Número</Th>
               <Th>Cliente</Th>
               <Th>Data</Th>
@@ -205,7 +283,7 @@ export default function Expedicao() {
           <tbody>
             {!dados && (
               <tr>
-                <td colSpan={9} className="p-3">
+                <td colSpan={10} className="p-3">
                   <Skeleton className="h-24" />
                 </td>
               </tr>
@@ -222,6 +300,11 @@ export default function Expedicao() {
                 }
                 onClick={() => abrir(p)}
               >
+                <Td onClick={(e) => e.stopPropagation()}>
+                  {podeExpedir(p) && (
+                    <input type="checkbox" className="h-4 w-4 cursor-pointer accent-emerald-600" aria-label={`Selecionar pedido ${p.numeroFormatado}`} checked={selecionados.includes(p.id)} onChange={() => marcar(p.id)} />
+                  )}
+                </Td>
                 <Td>
                   <CelulaNumero pedido={p} />
                 </Td>
@@ -260,7 +343,7 @@ export default function Expedicao() {
             ))}
             {dados && !dados.itens.length && (
               <tr>
-                <td colSpan={9} className="py-12 text-center text-muted-foreground">
+                <td colSpan={10} className="py-12 text-center text-muted-foreground">
                   Nenhum pedido nesta etapa.
                 </td>
               </tr>

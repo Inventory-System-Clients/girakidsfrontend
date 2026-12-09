@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Circle, FileDown, PackageCheck, Truck, Undo2 } from "lucide-react";
 import api, { mensagemErro } from "../services/api";
 import { Badge, Button, Card, Field, Spinner, Textarea, cx, useConfirm, useToast } from "../components/ui";
@@ -23,6 +23,12 @@ const Linha = ({ rotulo, children }) =>
 export default function MontagemPedido() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // Volta para a mesma lista da expedição; depois de expedir, fica em
+  // "Prontos para expedir" (ou em "Todos", se veio de lá).
+  const [params] = useSearchParams();
+  const abaOrigem = params.get("aba");
+  const voltarLista = () => navigate(abaOrigem ? `/expedicao?aba=${abaOrigem}` : "/expedicao");
+  const voltarProntos = () => navigate(`/expedicao?aba=${abaOrigem === "TODOS" ? "TODOS" : "PRONTOS"}`);
   const toast = useToast();
   const confirmar = useConfirm();
   const [pedido, setPedido] = useState(null);
@@ -94,12 +100,12 @@ export default function MontagemPedido() {
       if (!ok) return;
     }
     const ok = await executar("expedir", () => api.post(`/expedicao/${pedido.id}/expedir`, { observacoes: obs }), "Pedido expedido com sucesso");
-    if (ok) navigate("/expedicao");
+    if (ok) voltarProntos();
   };
 
   const darBaixa = async () => {
     const ok = await executar("baixa", () => api.post(`/expedicao/${pedido.id}/expedir`, { observacoes: obs }), "Baixa feita: pedido já retirado");
-    if (ok) navigate("/expedicao");
+    if (ok) voltarProntos();
   };
 
   const desfazer = async () => {
@@ -115,7 +121,7 @@ export default function MontagemPedido() {
   return (
     <div className="mx-auto max-w-4xl px-3 pt-4 pb-32 sm:px-4">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <Button variant="ghost" onClick={() => navigate("/expedicao")}>
+        <Button variant="ghost" onClick={voltarLista}>
           <ArrowLeft className="h-4 w-4" /> Expedição
         </Button>
         <Button variant="outline" size="sm" onClick={() => gerarPdfPedido(pedido)}>
