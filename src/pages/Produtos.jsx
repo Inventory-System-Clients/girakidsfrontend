@@ -1027,6 +1027,7 @@ function Categorias({ categorias, recarregar }) {
                 <span className="font-medium">{c.nome}</span>
                 <span className="block text-xs text-muted-foreground">
                   {c.totalProdutos} {c.totalProdutos === 1 ? "produto" : "produtos"}
+                  {c.totalLicenciados > 0 && ` · ${c.totalLicenciados} licenciado${c.totalLicenciados === 1 ? "" : "s"}`}
                 </span>
               </span>
             )}
@@ -1034,6 +1035,15 @@ function Categorias({ categorias, recarregar }) {
               <Button variant="ghost" size="sm" onClick={() => setRenomear({ id: c.id, nome: c.nome })}>
                 <Pencil className="h-4 w-4" />
               </Button>
+              <label className="flex items-center gap-2 text-xs font-medium text-indigo-700" title="Marca (ou desmarca) todos os produtos desta categoria como licenciados; produtos novos nela também ficam licenciados">
+                Licenciados
+                <Switch
+                  checked={Boolean(c.licenciado) || (c.totalProdutos > 0 && c.totalLicenciados === c.totalProdutos)}
+                  onChange={(v) =>
+                    salvar(c.id, { licenciado: v }, v ? `Todos os produtos de ${c.nome} agora são licenciados` : `Produtos de ${c.nome} deixaram de ser licenciados`)
+                  }
+                />
+              </label>
               {c.visivel ? <Eye className="h-4 w-4 text-emerald-600" /> : <EyeOff className="h-4 w-4 text-muted-foreground" />}
               <Switch checked={c.visivel} onChange={(v) => salvar(c.id, { visivel: v }, v ? "Categoria visível no catálogo" : "Categoria oculta do catálogo")} />
             </span>

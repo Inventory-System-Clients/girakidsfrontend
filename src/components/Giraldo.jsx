@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Loader2, Mic, Minus, Package, Plus, Send, ShoppingCart, Square, X } from "lucide-react";
+import { Loader2, Mic, Minus, Package, Plus, Send, ShoppingCart, Square, Volume2, VolumeX, X } from "lucide-react";
 import api, { mensagemErro } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import { useCart } from "../contexts/CartContext";
@@ -70,6 +70,44 @@ const BOAS_VINDAS = {
   role: "assistant",
   content: "Olá! Sou o Giraldo, assistente de compras da Gira Kids. Diga o produto e a quantidade que você procura — pode digitar ou falar no microfone.",
   sugestoes: ["Bolinhas pula-pula", "Brinquedos encapsulados", "Cápsulas", "Ver meu carrinho"],
+};
+
+// Administrador: o Giraldo também gerencia a loja (produtos, clientes, pedidos).
+const BOAS_VINDAS_ADMIN = {
+  role: "assistant",
+  content:
+    "Olá! Sou o Giraldo. Como administrador, você pode me pedir por voz ou texto: mudar preço, custo, estoque ou categoria de produtos, cadastrar produto, marcar categoria como licenciada, consultar pedidos e tirar pedido para um cliente. Eu sempre confirmo antes de gravar.",
+  sugestoes: ["Tirar pedido para um cliente", "Mudar preço de um produto", "Cadastrar produto", "Consultar pedido"],
+};
+
+// Respostas faladas (quando a pessoa fala no microfone). Lê sem emojis.
+const CHAVE_MUDO = "girakids_giraldo_mudo";
+const lerMudo = () => {
+  try {
+    return localStorage.getItem(CHAVE_MUDO) === "1";
+  } catch {
+    return false;
+  }
+};
+const falar = (texto) => {
+  try {
+    const sintese = window.speechSynthesis;
+    if (!sintese) return;
+    sintese.cancel();
+    const limpo = String(texto || "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+      .replace(/[*_#`]/g, "")
+      .trim();
+    if (!limpo) return;
+    const fala = new SpeechSynthesisUtterance(limpo);
+    fala.lang = "pt-BR";
+    const voz = sintese.getVoices().find((v) => /pt[-_]BR/i.test(v.lang));
+    if (voz) fala.voice = voz;
+    fala.rate = 1.05;
+    sintese.speak(fala);
+  } catch {
+    // sem síntese de voz: só o texto
+  }
 };
 
 // Escolhas que o Giraldo já fez com o cliente (o checkout aproveita).
@@ -229,6 +267,18 @@ export default function Giraldo() {
   const local = useLocation();
   const [aberto, setAberto] = useState(() => ler(CHAVE_ABERTO, false));
   const [mensagens, setMensagens] = useState(() => ler(CHAVE_CONVERSA, [BOAS_VINDAS]));
+  const admin = usuario?.role === "ADMIN";
+  const [mudo, setMudo] = useState(lerMudo);
+  const alternarMudo = () =>
+    setMudo((m) => {
+      try {
+        localStorage.setItem(CHAVE_MUDO, m ? "0" : "1");
+      } catch {
+        // sem armazenamento
+      }
+      if (!m) window.speechSynthesis?.cancel();
+      return !m;
+    });
   const [estado, setEstado] = useState(() => ler(CHAVE_ESTADO, {}));
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -320,6 +370,10 @@ export default function Giraldo() {
         pedirAoCheckout({ tipo: "observacao", texto: a.texto });
       } else if (a.tipo === "preencher_dados") {
         pedirAoCheckout({ tipo: "dados", campo: a.campo, valor: a.valor });
+      } else if (a.tipo === "escolher_cliente" && a.cliente) {
+        // Admin tirando pedido por um cliente: o carrinho abre com os dados dele.
+        pedirAoCheckout({ tipo: "cliente", cliente: a.cliente });
+        irPara("/checkout");
       } else if (a.tipo === "abrir_carrinho" || a.tipo === "ir_checkout") {
         irPara("/checkout");
       } else if (a.tipo === "navegar" && a.rota) {
@@ -405,7 +459,7 @@ export default function Giraldo() {
     return undefined;
   }, [local.pathname, aberto, balaoDispensado]);
 
-  const enviar = async (conteudo) => {
+  const enviar = async (conteudo, { porVoz = false } = {}) => {
     const mensagem = String(conteudo ?? texto).trim();
     if (!mensagem || pensando) return;
     setTexto("");
@@ -429,6 +483,9 @@ export default function Giraldo() {
         whatsapp: data.acoes?.some((a) => a.tipo === "whatsapp_comercial"),
         login: data.acoes?.some((a) => a.tipo === "pedir_login") && !usuario,
       });
+      if (porVoz && !mudo) falar(data.mensagem);
+      // Produto alterado pelo Giraldo: o catálogo aberto recarrega.
+      if (data.atualizarCatalogo) window.dispatchEvent(new Event("girakids:catalogo-atualizado"));
       await executarAcoes(data.acoes, estado);
     } catch (error) {
       adicionarMensagem({ role: "assistant", content: `Ops! ${mensagemErro(error, "Não consegui responder agora.")}`, sugestoes: ["Tentar de novo"] });
@@ -438,7 +495,7 @@ export default function Giraldo() {
   };
 
   const gravador = useGravador(
-    (t) => enviar(t),
+    (t) => enviar(t, { porVoz: true }),
     (erro) => adicionarMensagem({ role: "assistant", content: erro }),
   );
 
@@ -494,8 +551,17 @@ export default function Giraldo() {
             <img src="/giraldo-avatar.png" alt="" className="h-10 w-10 rounded-full bg-amber-300 ring-2 ring-white" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Giraldo</p>
-              <p className="text-xs text-blue-100">Assistente de compras da Gira Kids</p>
+              <p className="text-xs text-blue-100">{admin ? "Assistente da loja (modo administrador)" : "Assistente de compras da Gira Kids"}</p>
             </div>
+            <button
+              type="button"
+              onClick={alternarMudo}
+              className="rounded-full p-2 hover:bg-white/15"
+              aria-label={mudo ? "Ligar respostas faladas" : "Desligar respostas faladas"}
+              title={mudo ? "Ligar respostas faladas (quando você fala no microfone)" : "Desligar respostas faladas"}
+            >
+              {mudo ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+            </button>
             <button type="button" onClick={() => navigate("/checkout")} className="relative rounded-full p-2 hover:bg-white/15" aria-label="Ver carrinho" title="Ver carrinho">
               <ShoppingCart className="h-5 w-5" />
               {quantidadeCarrinho > 0 && <span className="absolute -top-0.5 -right-0.5 rounded-full bg-primary px-1 text-[10px] font-bold">{quantidadeCarrinho}</span>}
@@ -509,7 +575,7 @@ export default function Giraldo() {
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-3">
-            {mensagens.map((m, i) => (
+            {mensagens.map((m0, i) => ({ m: i === 0 && admin && m0.content === BOAS_VINDAS.content ? BOAS_VINDAS_ADMIN : m0, i })).map(({ m, i }) => (
               <Mensagem
                 key={i}
                 m={i === mensagens.length - 1 ? m : { ...m, sugestoes: [], login: false }}

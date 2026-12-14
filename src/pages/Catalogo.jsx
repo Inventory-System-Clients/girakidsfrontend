@@ -382,9 +382,12 @@ export default function Catalogo() {
     };
     const t = setInterval(recarregar, 20000);
     document.addEventListener("visibilitychange", recarregar);
+    // Produto alterado pelo Giraldo (administrador): mostra na hora.
+    window.addEventListener("girakids:catalogo-atualizado", recarregar);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", recarregar);
+      window.removeEventListener("girakids:catalogo-atualizado", recarregar);
     };
   }, [categoria, buscaAplicada, pagina]);
 

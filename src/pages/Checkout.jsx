@@ -634,7 +634,8 @@ export default function Checkout({ modo = "pedido" }) {
   useEffect(() => {
     if (orcamento) return undefined;
     return ouvirComandosGiraldo(async (c) => {
-      if (c.tipo === "entrega") setMetodoEnvio(c.metodoEnvio);
+      if (c.tipo === "cliente" && c.cliente && tiraPedido) escolherCliente(c.cliente);
+      else if (c.tipo === "entrega") setMetodoEnvio(c.metodoEnvio);
       else if (c.tipo === "pagamento") setForma(c.formaPagamento);
       else if (c.tipo === "parcelas") setParcelas(Math.min(12, Math.max(1, Number(c.parcelas) || 1)));
       else if (c.tipo === "observacao") setObservacoes(String(c.texto || "").slice(0, 500));
