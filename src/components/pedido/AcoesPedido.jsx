@@ -24,6 +24,7 @@ import {
   PackageSearch,
   PackageCheck,
   Clock,
+  Trash2,
 } from "lucide-react";
 import QRCode from "qrcode";
 import api, { enviarArquivo, mensagemErro } from "../../services/api";
@@ -1238,7 +1239,8 @@ function EditarPedidoDialog({ pedido, onFechar, onFeito }) {
 // Menu de ações da linha + diálogos. contexto: "vendas" | "orcamento" |
 // "expedicao" | "leitura".
 export default function AcoesPedido({ pedido, contexto = "vendas", onAtualizado }) {
-  const { pode } = useAuth();
+  const { pode, usuario } = useAuth();
+  const admin = usuario?.role === "ADMIN";
   const navigate = useNavigate();
   const confirmar = useConfirm();
   const toast = useToast();
@@ -1313,6 +1315,41 @@ export default function AcoesPedido({ pedido, contexto = "vendas", onAtualizado 
       feito(d);
     } catch (error) {
       toast({ titulo: "Erro ao cancelar o pedido", descricao: mensagemErro(error), tipo: "erro" });
+    }
+  };
+
+  // Excluir de vez (só ADMIN), em qualquer situação, inclusive expedido.
+  const excluir = async () => {
+    const nome = pedido.tipo === "ORCAMENTO" ? "orçamento" : "pedido";
+    const motivo = await confirmar({
+      titulo: `Excluir o ${nome} ${pedido.numeroFormatado} de vez?`,
+      mensagem: `O ${nome} some do sistema (itens, parcelas, recebimentos, cheques, custos e etiqueta ligados a ele). Isso não pode ser desfeito. Um resumo fica guardado no log de atividades.`,
+      confirmar: "Excluir de vez",
+      cancelar: "Voltar",
+      perigo: true,
+      campo: { label: "Motivo (opcional)" },
+    });
+    if (motivo === false) return;
+    // Estoque já baixado e pedido não cancelado: pergunta se os produtos voltam.
+    let devolverEstoque = false;
+    if (pedido.estoqueBaixado && pedido.statusVendas !== "CANCELADO") {
+      devolverEstoque = await confirmar({
+        titulo: "Devolver os produtos ao estoque?",
+        mensagem:
+          pedido.statusExpedicao === "EXPEDIDO"
+            ? "Este pedido já foi expedido: normalmente a mercadoria saiu e NÃO volta ao estoque. Devolva só se os produtos estão de volta na loja."
+            : "Os produtos deste pedido foram baixados do estoque. Devolver soma as quantidades de volta.",
+        confirmar: "Devolver ao estoque",
+        cancelar: "Não devolver",
+      });
+    }
+    try {
+      await api.delete(`/pedidos/${pedido.id}`, { data: { motivo: typeof motivo === "string" ? motivo : "", devolverEstoque: devolverEstoque === true } });
+      toast({ titulo: `${nome === "pedido" ? "Pedido" : "Orçamento"} ${pedido.numeroFormatado} excluído`, descricao: devolverEstoque === true ? "Os produtos voltaram ao estoque." : undefined });
+      setVerId(null);
+      onAtualizado?.();
+    } catch (error) {
+      toast({ titulo: "Erro ao excluir", descricao: mensagemErro(error), tipo: "erro" });
     }
   };
 
@@ -1452,6 +1489,7 @@ export default function AcoesPedido({ pedido, contexto = "vendas", onAtualizado 
             contexto === "vendas" && ativo && { label: "Nota fiscal", icone: FileText, onClick: () => comCompleto("nota") },
             contexto === "vendas" && ativo && pode("COMERCIAL", "FINANCEIRO", "VENDAS") && { label: "Custo pós-venda", icone: HandCoins, onClick: () => setDialogo({ nome: "custo", pedido }) },
             contexto === "vendas" && ativo && !expedido && pode("VENDAS") && { label: "Cancelar Pedido", icone: Ban, perigo: true, onClick: cancelar },
+            contexto === "vendas" && admin && { label: "Excluir pedido", icone: Trash2, perigo: true, onClick: excluir },
           ];
 
   const props = { pedido: dialogo?.pedido, onFechar: () => setDialogo(null), onFeito: feito };

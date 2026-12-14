@@ -273,6 +273,24 @@ export function Correios() {
     }
   };
 
+  // Entrega do pedido não é Correios: troca para PAC/SEDEX aqui mesmo (fica no
+  // histórico do pedido) e libera a etiqueta.
+  const [mudandoEnvio, setMudandoEnvio] = useState("");
+  const mudarParaCorreios = async (metodo) => {
+    if (!window.confirm(`Mudar a forma de entrega do pedido #${pedido.numero} para ${metodo}?`)) return;
+    try {
+      setMudandoEnvio(metodo);
+      setError("");
+      await api.put(`/pedidos/${pedido.id}/transportadora`, { metodoEnvio: metodo });
+      const { data: dados } = await api.get(`/correios/pedidos/${pedido.id}`);
+      setPedido(dados);
+    } catch (err) {
+      setError(err.response?.data?.error || "Erro ao mudar a forma de entrega.");
+    } finally {
+      setMudandoEnvio("");
+    }
+  };
+
   const fecharPedido = () => {
     setPedido(null);
     setDestinatario(null);
@@ -300,6 +318,10 @@ export function Correios() {
     parseNumero(comprimento) > 0;
 
   const cotar = async () => {
+    if (pedido && !pedido.envioCorreios) {
+      setError("A entrega deste pedido não é Correios. Mude para PAC ou SEDEX para fazer etiqueta e declaração.");
+      return;
+    }
     if (pedido?.acimaLimiteCorreios) {
       setError("Pedido acima de 30 kg: não pode ir pelos Correios. Use transportadora ou retirada.");
       return;
@@ -550,6 +572,22 @@ export function Correios() {
               </button>
             </div>
 
+            {!pedido.envioCorreios && !pedido.postagem && (
+              <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                <p className="font-bold">⚠️ A entrega deste pedido é “{pedido.metodoEnvioNome}”, não Correios</p>
+                <p className="mt-1">Etiqueta e declaração dos Correios só podem ser feitas para pedidos com entrega PAC ou SEDEX. Se este pedido vai mesmo pelos Correios, mude a forma de entrega:</p>
+                {!pedido.acimaLimiteCorreios && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {["PAC", "SEDEX"].map((m) => (
+                      <button key={m} type="button" className="btn-secondary text-sm" disabled={Boolean(mudandoEnvio)} onClick={() => mudarParaCorreios(m)}>
+                        {mudandoEnvio === m ? "Mudando..." : `Mudar entrega para ${m}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {pedido.acimaLimiteCorreios && (
               <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
                 <p className="font-bold">⛔ Pedido acima de 30 kg ({formatarPeso(pedido.pesoGramas)})</p>
@@ -708,7 +746,7 @@ export function Correios() {
                     type="button"
                     className="btn-secondary w-full"
                     onClick={cotar}
-                    disabled={cotando || !dimensoesPreenchidas}
+                    disabled={cotando || !dimensoesPreenchidas || !pedido.envioCorreios || pedido.acimaLimiteCorreios}
                   >
                     {cotando ? "Cotando nos Correios..." : "💲 Cotar frete"}
                   </button>
