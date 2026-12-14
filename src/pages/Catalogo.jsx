@@ -193,6 +193,9 @@ function CardBlackFriday({ produto, onAbrir }) {
             <Star className="h-3 w-3 fill-amber-300 text-amber-300" /> Mais vendido
           </span>
         )}
+        {produto.licenciado && (
+          <span className="absolute top-11 left-2 inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow">Licenciado</span>
+        )}
         {!produto.disponivel && <AdesivoEsgotado />}
       </div>
       <div className="h-px bg-gradient-to-r from-transparent via-amber-300/70 to-transparent" />
@@ -227,6 +230,9 @@ function CardProduto({ produto, onAbrir }) {
           <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[11px] font-semibold text-white shadow">
             <Star className="h-3 w-3 fill-white" /> Mais vendido
           </span>
+        )}
+        {produto.licenciado && (
+          <span className="absolute top-2 left-2 inline-flex items-center rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow">Licenciado</span>
         )}
         {!produto.disponivel && <AdesivoEsgotado />}
       </div>

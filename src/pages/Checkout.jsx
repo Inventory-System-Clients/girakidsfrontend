@@ -29,6 +29,7 @@ import SeletorTransportadora from "../components/checkout/SeletorTransportadora"
 import { buscarCep, hojeISO, lerNumero, moeda, moedaUnitaria, somenteDigitos } from "../utils/format";
 import { avisarResultadoGiraldo, ouvirComandosGiraldo, publicarCheckout } from "../utils/giraldoPonte";
 import { FORMAS_PAGAMENTO } from "../utils/status";
+import { linkWhatsapp, mensagemLicenciado, useWhatsappComercial } from "../components/Whatsapp";
 import { gerarPdfPedido } from "../utils/pdf";
 
 const TAXAS_CARTAO = { 1: 3.15, 2: 4.39, 3: 5.19, 4: 5.99, 5: 6.79, 6: 7.59, 7: 8.39, 8: 9.19, 9: 9.99, 10: 10.79, 11: 11.59, 12: 12.39 };
@@ -367,6 +368,7 @@ export default function Checkout({ modo = "pedido" }) {
   const orcamento = modo === "orcamento";
   const { usuario, interno, showroom, tiraPedido, atualizarUsuario } = useAuth();
   const { itens, definirQuantidade, definirPreco, limpar, subtotal, reabertura, encerrarReabertura } = useCart();
+  const whatsappComercial = useWhatsappComercial();
   const navigate = useNavigate();
   const toast = useToast();
   // Pedido amarelo reaberto pela equipe: a tela abre como ele estava e
@@ -422,7 +424,11 @@ export default function Checkout({ modo = "pedido" }) {
   const [editandoBraspress, setEditandoBraspress] = useState(braspressVazio());
   const [cotando, setCotando] = useState(false);
   const [opcoes, setOpcoes] = useState(null);
-  const [forma, setForma] = useState(reab?.formaPagamento || (interno ? "A_DEFINIR" : escolhasGiraldo.formaPagamento || ""));
+  const [formaEscolhida, setForma] = useState(reab?.formaPagamento || (interno ? "A_DEFINIR" : escolhasGiraldo.formaPagamento || ""));
+  // Carrinho de itens licenciados: a única forma é combinar com o comercial
+  // (pagamento por fora); carrinho comum não usa essa forma.
+  const carrinhoLicenciado = itens.some((i) => i.produto.licenciado);
+  const forma = carrinhoLicenciado ? "LICENCIADO" : formaEscolhida === "LICENCIADO" ? "" : formaEscolhida;
   const [parcelas, setParcelas] = useState(reab?.parcelasCartao || 1);
   const [mescla, setMescla] = useState(reab?.composicaoPagamento || []);
   const [boleto, setBoleto] = useState(() => reab?.boletoConfig || boletoPadrao());
@@ -580,6 +586,10 @@ export default function Checkout({ modo = "pedido" }) {
         if (tiraPedido) escolherCliente(null);
         if (usarCredito) api.get("/auth/perfil").then(({ data: u }) => atualizarUsuario(u)).catch(() => {});
         if (pedidoPeloGiraldo) avisarResultadoGiraldo({ ok: true, pedido: { id: data.id, numero: data.numeroFormatado, total: data.total, formaPagamento: data.formaPagamento } });
+        // Licenciados: o pagamento é com o comercial, já abre o WhatsApp com os dados.
+        if (data.formaPagamento === "LICENCIADO" && !interno) {
+          window.open(linkWhatsapp(whatsappComercial, mensagemLicenciado(data)), "_blank", "noopener");
+        }
         navigate(`/pagamento/${data.id}`);
       }
     } catch (error) {
@@ -731,7 +741,7 @@ export default function Checkout({ modo = "pedido" }) {
     );
   }
 
-  const formasVisiveis = (opcoes?.formas || []).filter((f) => f.codigo !== "MESCLA" || tiraPedido);
+  const formasVisiveis = (opcoes?.formas || []).filter((f) => (carrinhoLicenciado ? f.codigo === "LICENCIADO" : f.codigo !== "LICENCIADO" && (f.codigo !== "MESCLA" || tiraPedido)));
 
   return (
     <div className="container-app py-8">
@@ -1067,7 +1077,9 @@ export default function Checkout({ modo = "pedido" }) {
                     <span className="flex-1">
                       <span className="block text-sm font-medium">{f.nome}</span>
                       <span className="text-xs text-muted-foreground">
-                        {f.contatoComercial
+                        {f.licenciado
+                          ? "Itens licenciados: pagamento direto com o comercial (abrimos o WhatsApp ao finalizar)"
+                          : f.contatoComercial
                           ? "O comercial envia o link do cartão"
                           : f.combinar
                           ? f.somenteEnvios

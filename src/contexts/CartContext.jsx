@@ -27,6 +27,17 @@ const ler = (chave = CHAVE, padrao = "[]") => {
 export function CartProvider({ children }) {
   const [itens, setItens] = useState(() => ler());
   const [reabertura, setReabertura] = useState(() => ler(CHAVE_REABERTURA, "null"));
+  // Tentativa de misturar licenciados com outros itens (o aviso aparece na tela).
+  const [bloqueio, setBloqueio] = useState(null);
+  const misturaria = (produto) => itens.length > 0 && !itens.some((i) => i.produto.id === produto.id) && itens.some((i) => Boolean(i.produto.licenciado) !== Boolean(produto.licenciado));
+  const avisarMistura = (produto) =>
+    setBloqueio({
+      em: Date.now(),
+      titulo: produto.licenciado ? "Item licenciado vai em pedido separado" : "Seu carrinho tem itens licenciados",
+      descricao: produto.licenciado
+        ? "Itens licenciados só podem ser comprados com outros licenciados. Finalize ou esvazie o carrinho atual antes."
+        : "Itens licenciados não podem ser comprados junto com outros itens. Finalize o pedido dos licenciados ou esvazie o carrinho antes.",
+    });
 
   useEffect(() => {
     try {
@@ -54,6 +65,7 @@ export function CartProvider({ children }) {
   // Item "liberado" (admin lançou sem estoque) não tem limite: o estoque fica
   // negativo até a mercadoria chegar.
   const definirQuantidade = (produto, quantidade) => {
+    if (Math.round(Number(quantidade) || 0) > 0 && misturaria(produto)) return avisarMistura(produto);
     setItens((atuais) => {
       const existente = atuais.find((i) => i.produto.id === produto.id);
       const limite = existente?.liberado ? Infinity : limitePacotes(produto);
@@ -67,6 +79,7 @@ export function CartProvider({ children }) {
   };
 
   const liberarSemEstoque = (produto, quantidade) => {
+    if (misturaria(produto)) return avisarMistura(produto);
     const q = Math.max(1, Math.round(Number(quantidade) || 0));
     setItens((atuais) =>
       atuais.some((i) => i.produto.id === produto.id)
@@ -92,12 +105,12 @@ export function CartProvider({ children }) {
       const preco = i.precoUnitario != null && i.precoUnitario !== "" ? lerNumero(i.precoUnitario) : i.produto.precoVenda;
       return soma + preco * (i.produto.unidadesPacote || 1) * i.quantidade;
     }, 0);
-    return { subtotal, quantidade: itens.length };
+    return { subtotal, quantidade: itens.length, licenciado: itens.some((i) => i.produto.licenciado) };
   }, [itens]);
 
   return (
     <CartContext.Provider
-      value={{ itens, definirQuantidade, liberarSemEstoque, liberadoDe, definirPreco, quantidadeDe, limpar, carregar, reabertura, reabrirPedido, encerrarReabertura, ...resumo }}
+      value={{ itens, bloqueio, definirQuantidade, liberarSemEstoque, liberadoDe, definirPreco, quantidadeDe, limpar, carregar, reabertura, reabrirPedido, encerrarReabertura, ...resumo }}
     >
       {children}
     </CartContext.Provider>

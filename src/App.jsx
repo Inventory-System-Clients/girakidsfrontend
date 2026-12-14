@@ -1,3 +1,4 @@
+import AvisoCarrinho from "./components/AvisoCarrinho";
 import { NeveSuave } from "./components/Natal";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -86,6 +87,7 @@ export default function App() {
           <ToastProvider>
             <ConfirmProvider>
               <TravaFornecedor />
+              <AvisoCarrinho />
               <Moldura />
               <Suspense
                 fallback={

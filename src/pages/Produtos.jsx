@@ -285,7 +285,7 @@ function ProdutoForm({ produtoId, categorias, onFechar, onSalvo }) {
       })
       .catch(() => {});
     if (novo) {
-      setP({ tipo: "SIMPLES", modoVenda: "PADRAO", precoVenda: "", custo: "", unidadesPacote: 1, pesoPacoteGramas: "", estoque: 0, estoqueMinimo: "", tipoEmbalagem: "", componentes: [], destaque: false, imagens: [], blackFriday: false, precoBlackFriday: "", precoOriginalBlackFriday: "", freteModo: "auto", freteCaixa: { ...MEDIDAS_VAZIAS, pacotesPorCaixa: "" }, freteMedidas: MEDIDAS_VAZIAS });
+      setP({ tipo: "SIMPLES", modoVenda: "PADRAO", precoVenda: "", custo: "", unidadesPacote: 1, pesoPacoteGramas: "", estoque: 0, estoqueMinimo: "", tipoEmbalagem: "", componentes: [], destaque: false, licenciado: false, imagens: [], blackFriday: false, precoBlackFriday: "", precoOriginalBlackFriday: "", freteModo: "auto", freteCaixa: { ...MEDIDAS_VAZIAS, pacotesPorCaixa: "" }, freteMedidas: MEDIDAS_VAZIAS });
     } else {
       api.get(`/produtos/${produtoId}`).then(({ data }) =>
         setP(reconhecerCaixa({ ...data, imagens: data.imagens?.length ? data.imagens : data.imagemUrl ? [data.imagemUrl] : [], precoVenda: String(data.precoVenda).replace(".", ","), custo: data.custo != null ? String(data.custo).replace(".", ",") : "", estoqueMinimo: data.estoqueMinimo ?? "", tipoEmbalagem: data.tipoEmbalagem || "", precoBlackFriday: virgula(data.precoBlackFriday), precoOriginalBlackFriday: virgula(data.precoOriginalBlackFriday), ...freteDoProduto(data) }, caixasRef.current)),
@@ -405,6 +405,14 @@ function ProdutoForm({ produtoId, categorias, onFechar, onSalvo }) {
             </Field>
             <Field label="Destaque no catálogo">
               <Checkbox checked={p.destaque} onChange={set("destaque")} label='Selo "Mais vendido"' descricao="Aparece primeiro no catálogo." />
+            </Field>
+            <Field label="Item licenciado">
+              <Checkbox
+                checked={Boolean(p.licenciado)}
+                onChange={set("licenciado")}
+                label="É item licenciado"
+                descricao="Só pode ser comprado em pedido apenas com licenciados, e o pagamento é combinado com o comercial (cai em conta externa)."
+              />
             </Field>
             <Field label="Descrição do Item" obrigatorio className="sm:col-span-2">
               <Textarea value={p.descricao || ""} onChange={set("descricao")} />
@@ -883,6 +891,7 @@ function GerenciarProdutos({ categorias }) {
                   <span>
                     {p.nome}
                     {p.destaque && <Badge variant="success" className="ml-1">Mais vendido</Badge>}
+                    {p.licenciado && <Badge variant="info" className="ml-1">Licenciado</Badge>}
                     {p.blackFriday && <span className="ml-1 inline-flex rounded-full bg-neutral-950 px-2 py-0.5 text-[11px] font-bold text-amber-300">Black Friday</span>}
                   </span>
                 </span>

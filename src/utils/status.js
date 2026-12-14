@@ -27,6 +27,7 @@ export const FORMAS_PAGAMENTO = {
   A_RECEBER: { label: "A receber", icone: HandCoins },
   A_DEFINIR: { label: "A definir", icone: Wallet },
   MESCLA: { label: "Mescla de pagamentos", icone: Wallet },
+  LICENCIADO: { label: "Combinar com o comercial (licenciados)", icone: HandCoins },
 };
 
 export const nomeForma = (codigo) => FORMAS_PAGAMENTO[codigo]?.label || codigo || "-";

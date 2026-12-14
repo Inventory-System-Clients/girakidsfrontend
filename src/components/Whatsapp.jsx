@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import { cx } from "./ui";
-import { somenteDigitos } from "../utils/format";
+import { moeda, somenteDigitos } from "../utils/format";
 
 let numeroComercialCache = null;
 
@@ -28,6 +28,15 @@ export const linkWhatsapp = (telefone, texto = "") => {
   if (d.length === 10 || d.length === 11) d = `55${d}`;
   return `https://wa.me/${d}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
 };
+
+// Pedido de itens licenciados: mensagem para o comercial combinar o pagamento.
+export const mensagemLicenciado = (pedido) =>
+  [
+    `Olá! Fiz um pedido de itens licenciados no site da Gira Kids e quero combinar o pagamento.`,
+    `Cliente: ${pedido.clienteNome || "-"}`,
+    `Pedido nº ${pedido.numeroFormatado}`,
+    `Valor a pagar: ${moeda(pedido.total)}`,
+  ].join(String.fromCharCode(10));
 
 export function IconeWhatsapp({ className }) {
   return (

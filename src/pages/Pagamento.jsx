@@ -9,7 +9,7 @@ import { moeda } from "../utils/format";
 import { FORMAS_PAGAMENTO, nomeForma } from "../utils/status";
 import { gerarPdfPedido } from "../utils/pdf";
 import LinkRedeDialog, { WHATSAPP_LINK_REDE, aceitaLinkRede, mensagemPedirLinkRede } from "../components/pedido/LinkRedeDialog";
-import { BotaoWhatsapp, useWhatsappComercial } from "../components/Whatsapp";
+import { BotaoWhatsapp, mensagemLicenciado, useWhatsappComercial } from "../components/Whatsapp";
 
 // Tela pós-checkout: mostra o pedido salvo e, se o pagamento for online,
 // o QR Code/link do banco configurado e atualiza o status sozinha.
@@ -165,7 +165,17 @@ export default function Pagamento() {
                 : ""}
         </p>
         <div className="mt-6 flex flex-col gap-2">
-          {!interno && !(clientePedeLink && !pago) && (
+          {!interno && pedido.formaPagamento === "LICENCIADO" && !pago && (
+            <>
+              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-left text-sm text-amber-900">
+                Pedido de itens licenciados: o pagamento é combinado direto com o comercial. Envie a mensagem abaixo pelo WhatsApp para receber os dados de pagamento.
+              </p>
+              <BotaoWhatsapp telefone={whatsappComercial} className="py-3" texto={mensagemLicenciado(pedido)}>
+                Enviar o pedido ao comercial no WhatsApp
+              </BotaoWhatsapp>
+            </>
+          )}
+          {!interno && !(clientePedeLink && !pago) && pedido.formaPagamento !== "LICENCIADO" && (
             <BotaoWhatsapp
               telefone={whatsappComercial}
               className="py-3"
