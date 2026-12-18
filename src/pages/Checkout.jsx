@@ -29,6 +29,7 @@ import SeletorTransportadora from "../components/checkout/SeletorTransportadora"
 import { buscarCep, hojeISO, lerNumero, moeda, moedaUnitaria, somenteDigitos } from "../utils/format";
 import { avisarResultadoGiraldo, ouvirComandosGiraldo, publicarCheckout } from "../utils/giraldoPonte";
 import { FORMAS_PAGAMENTO } from "../utils/status";
+import { RECESSO, emRecesso } from "../utils/recesso";
 import { linkWhatsapp, mensagemLicenciado, useWhatsappComercial } from "../components/Whatsapp";
 import { gerarPdfPedido } from "../utils/pdf";
 
@@ -1053,6 +1054,11 @@ export default function Checkout({ modo = "pedido" }) {
             )}
           </Card>
 
+          {emRecesso() && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              🎄 <strong>Recesso de fim de ano:</strong> encomendas feitas a partir de {RECESSO.corteTexto} só serão enviadas a partir de {RECESSO.voltaTexto}.
+            </div>
+          )}
           <Card id="forma-pagamento" className="p-5">
             <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
               <Wallet className="h-5 w-5 text-primary" /> Forma de Pagamento

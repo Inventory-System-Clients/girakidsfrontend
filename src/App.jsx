@@ -1,3 +1,4 @@
+import AvisoRecesso from "./components/AvisoRecesso";
 import AvisoCarrinho from "./components/AvisoCarrinho";
 import { NeveSuave } from "./components/Natal";
 import { lazy, Suspense } from "react";
@@ -73,6 +74,7 @@ function Moldura() {
       <NeveSuave />
       <AlertasClientes />
       <AlertasSeparados />
+      <AvisoRecesso />
       <WhatsappFlutuante />
       <GiraldoNoSite />
     </>
